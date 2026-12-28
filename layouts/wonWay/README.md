@@ -2,7 +2,7 @@
 
 이 저장소의 mod를 모두 배치한 Herdr 레이아웃 `won-way`.
 
-![won-way 레이아웃](../../docs/images/overview.png)
+![won-way 레이아웃](../../docs/images/won-way.png)
 
 - 왼쪽: Spaces, History, Agents를 나눈 사이드바
 - 가운데: 탭 바와 터미널. pane 헤더에 컨텍스트 막대를 표시한다
