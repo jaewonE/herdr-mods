@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""시험용 가짜 hc. $FAKE_HC_DIR/terminals.json 을 터미널 목록으로 쓰고 호출을 calls.jsonl 에 남긴다."""
+import fcntl
+import json
+import os
+import sys
+import time
+
+D = os.environ["FAKE_HC_DIR"]
+TERMINALS = os.path.join(D, "terminals.json")
+CALLS = os.path.join(D, "calls.jsonl")
+EVENTS = os.path.join(D, "events.jsonl")
+args = [a for a in sys.argv[1:]]
+
+
+def load():
+    with open(TERMINALS) as f:
+        return json.load(f)
+
+
+def emit(address, kind, data):
+    with open(EVENTS, "a") as f:
+        f.write(json.dumps({"jsonrpc": "2.0", "method": "event",
+                            "params": {"type": kind, "terminal": address, "data": data}}) + "\n")
+
+
+def fail(kind, message, code):
+    print(json.dumps({"error": {"kind": kind, "message": message}}), file=sys.stderr)
+    sys.exit(code)
+
+
+if args[0] == "events":
+    open(EVENTS, "a").close()
+    offset = os.path.getsize(EVENTS)
+    print(json.dumps({"seq": 0, "terminals": []}), flush=True)
+    parent = os.getppid()
+    while os.getppid() == parent:
+        with open(EVENTS) as f:
+            f.seek(offset)
+            chunk = f.read()
+            offset = f.tell()
+        if chunk:
+            sys.stdout.write(chunk)
+            sys.stdout.flush()
+        time.sleep(0.02)
+    sys.exit(0)
+
+with open(CALLS, "a") as f:
+    f.write(json.dumps(args, ensure_ascii=False) + "\n")
+
+lock = open(os.path.join(D, "lock"), "a")
+fcntl.flock(lock, fcntl.LOCK_EX)
+terminals = load()
+
+
+def find(address):
+    for t in terminals:
+        if t["address"] == address:
+            return t
+    fail("not_found", "no terminal " + address, 3)
+
+
+command = args[0]
+if command == "get":
+    print(json.dumps(find(args[1]), ensure_ascii=False))
+elif command == "ls":
+    listed = [t for t in terminals if "--all" in args or t["state"] == "live"]
+    if "--label" in args:
+        key, value = args[args.index("--label") + 1].split("=", 1)
+        listed = [t for t in listed if t.get("labels", {}).get(key) == value]
+    print(json.dumps({"terminals": [dict(t, agent=t.get("agent") or (t.get("status") or {}).get("app")) for t in listed]}))
+elif command == "label":
+    t = find(args[1])
+    for pair in args[2:]:
+        key, value = pair.split("=", 1)
+        if value:
+            t.setdefault("labels", {})[key] = value
+        else:
+            t.setdefault("labels", {}).pop(key, None)
+    with open(TERMINALS + ".tmp", "w") as f:
+        json.dump(terminals, f, ensure_ascii=False)
+    os.replace(TERMINALS + ".tmp", TERMINALS)
+    emit(t["address"], "labels", {"labels": t["labels"]})
+elif command in ("send", "kill", "rm", "run"):
+    print("{}")
+else:
+    fail("usage", "unsupported " + command, 2)

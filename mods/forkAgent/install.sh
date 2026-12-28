@@ -152,7 +152,7 @@ def install():
 def warn_menu():
     if not (app / "mods/herdr-menu/main.js").is_file():
         print("WARNING: herdr-menu is not installed, so the Agents right-click menu will not open. "
-              "Install it from the herdrMenu project.", file=sys.stderr)
+              "Install it from mods/menu.", file=sys.stderr)
 
 # Replaces only the files of an installed mod. The layout and Claude settings stay as they are.
 def update_mod():

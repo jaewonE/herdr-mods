@@ -1,5 +1,5 @@
 #!/bin/bash
-# herdr-menu와 resume를 설치하거나 갱신한다. 설치 전에 기존 설치본과 won-way.json을 백업한다.
+# herdr-menu를 설치하거나 갱신한다. 설치 전에 기존 설치본을 백업한다.
 set -euo pipefail
 project=$(cd "$(dirname "$0")" && pwd)
 if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != --uninstall ]; }; then
@@ -7,12 +7,10 @@ if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != --uninstall ]; }; then
     exit 2
 fi
 
-PYTHONDONTWRITEBYTECODE=1 python3 - "$project" "${1:-}" <<'PY'
-import fcntl
+python3 - "$project" "${1:-}" <<'PY'
 import os
 from pathlib import Path
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -22,9 +20,9 @@ project = Path(sys.argv[1])
 uninstall = sys.argv[2] == "--uninstall"
 app = Path(os.environ.get("HERDR_APP_HOME") or Path.home() / ".config/herdr-app").resolve()
 mods = app / "mods"
-layout = app / "layouts/won-way.json"
 backups = project / ".install-backups"
-NAMES = ("herdr-menu", "resume")
+NAME = "herdr-menu"
+mod = mods / NAME
 
 
 def generated(name):
@@ -41,11 +39,8 @@ def files(root):
 def back_up(kind):
     backups.mkdir(mode=0o700, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix=f"{kind}-{time.strftime('%Y%m%d-%H%M%S')}-", dir=backups))
-    for name in NAMES:
-        if (mods / name).is_dir():
-            shutil.copytree(mods / name, folder / name)
-    if layout.is_file():
-        shutil.copy2(layout, folder / layout.name)
+    if mod.is_dir():
+        shutil.copytree(mod, folder / NAME)
     return folder
 
 
@@ -80,77 +75,32 @@ def sync(source, target):
         shutil.rmtree(stage)
 
 
-def resume_lib(folder):
-    sys.path.insert(0, str(folder / "bin"))
-    sys.modules.pop("resume_common", None)
-    import resume_common
-    sys.path.pop(0)
-    return resume_common
-
-
-def stop_daemon(rc):
-    for _ in range(100):
-        fd = rc.try_daemon_lock()
-        if fd is not None:
-            os.close(fd)
-            return
-        try:
-            os.kill(int(rc.PID_FILE.read_text()), signal.SIGTERM)
-        except (OSError, ValueError):
-            pass
-        time.sleep(0.1)
-    raise RuntimeError("resume 스케줄러를 멈추지 못했습니다")
-
-
 def install():
-    for name in NAMES:
-        check(project / "src" / name)
+    source = project / "src" / NAME
+    check(source)
     backup = back_up("install")
-    existed = {name: (mods / name).is_dir() for name in NAMES}
+    existed = mod.is_dir()
     try:
-        if existed["resume"]:
-            stop_daemon(resume_lib(mods / "resume"))
-        for name in NAMES:
-            sync(project / "src" / name, mods / name)
-            check(mods / name)
+        sync(source, mod)
+        check(mod)
     except BaseException:
-        for name in NAMES:
-            if existed[name]:
-                sync(backup / name, mods / name)
-            elif (mods / name).is_dir():
-                shutil.rmtree(mods / name)
+        if existed:
+            sync(backup / NAME, mod)
+        elif mod.is_dir():
+            shutil.rmtree(mod)
         raise
-    finally:
-        # 켜 둔 항목이 있으면 (새 코드든 되돌린 코드든) 스케줄러를 다시 띄운다.
-        if (mods / "resume").is_dir():
-            rc = resume_lib(mods / "resume")
-            with rc.state_lock():
-                if rc.load_state():
-                    rc.ensure_daemon()
-    for name in NAMES:
-        print(f"Installed {mods / name}")
-    print(f"Backup {backup}")
-    if not (mods / "usages/usage.py").is_file():
-        print("WARNING: mods/usages/usage.py 가 없어 resume를 켤 수 없습니다.", file=sys.stderr)
+    print(f"Installed {mod}\nBackup {backup}")
 
 
 def remove():
     backup = back_up("uninstall")
-    if (mods / "resume").is_dir():
-        rc = resume_lib(mods / "resume")
-        with rc.state_lock():
-            rc.save_state({})
-        stop_daemon(rc)
-        with rc.state_lock():
-            for terminal in rc.hc_json("ls", "--label", "resume.on=1").get("terminals", []):
-                rc.clear_labels(terminal["address"])
-    for name in NAMES:
-        if (mods / name).is_dir():
-            shutil.rmtree(mods / name)
-            print(f"Removed {mods / name}")
+    if mod.is_dir():
+        shutil.rmtree(mod)
+        print(f"Removed {mod}")
     print(f"Backup {backup}")
-    if (mods / "agents-fork/menu.json").is_file():
-        print("WARNING: agents-fork의 우클릭 메뉴는 herdr-menu가 없으면 열리지 않습니다.", file=sys.stderr)
+    users = sorted(path.parent.name for path in mods.glob("*/menu.json"))
+    if users:
+        print(f"WARNING: 우클릭 메뉴가 열리지 않습니다. 메뉴를 쓰는 mod: {', '.join(users)}", file=sys.stderr)
 
 
 try:

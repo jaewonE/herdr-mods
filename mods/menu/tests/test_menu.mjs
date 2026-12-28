@@ -7,7 +7,7 @@ import { loadOrig } from "./load-orig.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const fork = parseManifest(read("../../forkAgent/src/agents-fork/menu.json"), "agents-fork");
-const resume = parseManifest(read("../src/resume/menu.json"), "resume");
+const resume = parseManifest(read("../../resume/src/resume/menu.json"), "resume");
 const items = [...resume.items, ...fork.items];
 
 const labels = {

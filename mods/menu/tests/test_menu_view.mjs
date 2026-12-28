@@ -50,7 +50,7 @@ async function open(terminal) {
     closed: [], toasts: [], execs: [], result: { code: 0, stdout: "", stderr: "" },
     files: {
       "/app/mods/agents-fork/menu.json": read("../../forkAgent/src/agents-fork/menu.json"),
-      "/app/mods/resume/menu.json": read("../src/resume/menu.json"),
+      "/app/mods/resume/menu.json": read("../../resume/src/resume/menu.json"),
       "/app/mods/broken/menu.json": "{",
     },
   };
