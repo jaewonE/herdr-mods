@@ -1,0 +1,22 @@
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
+
+# Herdr가 mod 폴더에 직접 만들어 주는 파일
+gpui-kit.d.ts
+jsconfig.json
+
+# 설치 백업·상태: 개인 설정 사본이 들어 있다
+backup/
+.install-backups/
+.clone-backup.*/
+.installed-layout
+nonexistent/
+
+# 로컬 작업 문서
+notes/
+research/
+AGENTS.md
+CLAUDE.md
+/contextBar_20261119

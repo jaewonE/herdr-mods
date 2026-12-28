@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""resumectl toggle <address>: 메뉴 action. 바로 끝난다. 사용량 조회는 스케줄러가 한다."""
+import json
+import sys
+
+# mod 폴더에 파일이 생기면 Herdr가 mod를 다시 불러온다.
+sys.dont_write_bytecode = True
+
+import resume_common as rc
+
+
+class Refused(Exception):
+    pass
+
+
+def turn_off(address, entries):
+    entries.pop(address, None)
+    rc.save_state(entries)
+    rc.clear_labels(address)
+    # 남은 항목이 있으면 죽은 스케줄러를 되살리고, 없으면 떠 있는 것만 깨워 끝내게 한다.
+    if entries:
+        rc.ensure_daemon()
+    else:
+        rc.signal_daemon()
+    return "resume 꺼짐"
+
+
+def turn_on(terminal, address, entries):
+    if terminal.get("state") != "live":
+        raise Refused("종료된 터미널입니다")
+    provider = rc.PROVIDERS.get(rc.agent_of(terminal))
+    pid = rc.foreground_pid(terminal)
+    if not provider or not pid:
+        raise Refused("지원하는 에이전트가 실행 중이 아닙니다")
+    entries[address] = rc.new_entry(address, pid, provider)
+    rc.save_state(entries)
+    try:
+        rc.set_labels(address, pid, "계산 중")
+        rc.ensure_daemon()
+    except BaseException:
+        entries.pop(address, None)
+        rc.save_state(entries)
+        rc.clear_labels(address)
+        raise
+    return "resume 켜짐 · 초기화 시각 계산 중"
+
+
+def toggle(address):
+    if "/" in address:
+        raise Refused("원격 터미널은 지원하지 않습니다")
+    with rc.state_lock():
+        terminal = rc.get_terminal(address)
+        entries = rc.load_state()
+        # 메뉴의 체크 표시는 라벨을 따른다.
+        if (terminal.get("labels") or {}).get("resume.on"):
+            return turn_off(address, entries)
+        return turn_on(terminal, address, entries)
+
+
+def main(argv):
+    if len(argv) != 2 or argv[0] != "toggle":
+        print("Usage: resumectl toggle <address>", file=sys.stderr)
+        return 2
+    try:
+        message = toggle(argv[1])
+    except Exception as error:
+        rc.log("toggle %s 실패: %s" % (argv[1], error))
+        print(json.dumps({"error": str(error)}, ensure_ascii=False))
+        return 1
+    rc.log("%s: %s" % (argv[1], message))
+    print(json.dumps({"message": message}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

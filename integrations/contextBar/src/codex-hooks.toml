@@ -1,0 +1,13 @@
+# >>> contextBar hooks (managed by contextBar/install.sh) >>>
+[[hooks.SessionStart]]
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = "@SCRIPT@"
+statusMessage = "contextBar: 새 세션 막대 초기화"
+
+[[hooks.PostModelRequest]]
+[[hooks.PostModelRequest.hooks]]
+type = "command"
+command = "@SCRIPT@"
+statusMessage = "contextBar: 컨텍스트 막대 갱신"
+# <<< contextBar hooks <<<

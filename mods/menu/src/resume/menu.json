@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "resume.toggle",
+      "context": "agent",
+      "label": "resume",
+      "order": 200,
+      "when": [
+        { "agent": ["claude-code", "codex", "antigravity", "agy"] },
+        { "state": "live" },
+        { "local": true }
+      ],
+      "enable": [
+        { "status": ["idle", "done", "working", "blocked", "error"], "reason": "상태 확인 중" }
+      ],
+      "checked": { "label": "resume.on", "present": true },
+      "detail": { "label": "resume.at" },
+      "action": { "exec": ["{mod}/bin/resumectl", "toggle", "{address}"], "close": true }
+    }
+  ]
+}

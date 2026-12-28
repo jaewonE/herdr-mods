@@ -1,0 +1,5 @@
+{
+  "place": "none",
+  "title": "History",
+  "palette": [{ "title": "대화 검색", "command": "agent-history.search", "group": "History", "words": "history 대화 검색 claude codex gemini" }]
+}
